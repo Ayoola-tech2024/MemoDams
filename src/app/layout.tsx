@@ -37,7 +37,10 @@ export const metadata: Metadata = {
     },
   },
   verification: {
-    google: 'uUz-hs6j9TFOcqVFjb4PONuURT4dY68ciLO-yNK6MCw',
+    google: [
+      'uUz-hs6j9TFOcqVFjb4PONuURT4dY68ciLO-yNK6MCw',
+      '5T4Jal-W7s4tGNKNAp77MSY2mUENTHcx8h5zeXJUWow',
+    ],
   },
   alternates: {
     canonical: 'https://memodams.damisile.name.ng',
