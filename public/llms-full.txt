@@ -1,0 +1,31 @@
+# MemoDams Full Reference
+
+MemoDams (https://memo-dams.vercel.app) is a private digital vault and encrypted notes application built for people who need a simple place to store sensitive personal records and share them safely without giving up privacy.
+
+## What Makes MemoDams Different
+Most cloud drives and note apps store files permanently with broad "anyone with the link" URLs that stay open forever. MemoDams focuses on two jobs:
+1. Keep private items (ID numbers, passports, warranties, receipts, recovery codes, personal notes) encrypted inside a browser-locked vault.
+2. Share specific notes through controlled links that can require a passcode, expire automatically, or lock after a single view (burn after read), complete with PNG and SVG QR codes.
+
+## Security Model
+- Encryption algorithm: AES-256-GCM via the browser Web Crypto API.
+- Key derivation: PBKDF2-SHA256 with 210,000 iterations and a random 16-byte salt per encrypted note.
+- Initialization vector: random 12-byte IV per encryption operation.
+- Passcode hashing: shared-link passcodes and vault PINs are stored as salted PBKDF2-SHA256 hashes and verified in constant time. Plaintext passphrases and passcodes are never saved on the server.
+- Zero-knowledge mode: when a note is encrypted in the browser, only ciphertext leaves the device. The owner must keep the passphrase because MemoDams cannot recover lost decryption passphrases.
+
+## Comparison
+| Feature | MemoDams | Google Drive | Apple Notes | Notion |
+| :--- | :--- | :--- | :--- | :--- |
+| Browser-side AES-256-GCM note encryption | Yes | No | Partial (device lock) | No |
+| Burn-after-read share links | Yes | No | No | No |
+| Passcode-locked share links + expiry | Yes | Paid workspace only | No | Limited |
+| Downloadable QR share codes | Yes | No | No | No |
+| Naira (NGN) & USD pricing | Yes | No | No | No |
+
+## Frequently Asked Questions
+- **What is MemoDams?** MemoDams is an encrypted personal vault for notes, ID records, receipts, warranties, and files, with controlled expiring share links and QR codes.
+- **Can MemoDams read my encrypted notes?** No. Encryption happens inside your browser using AES-256-GCM before saving. If you lose your passphrase, encrypted notes cannot be recovered.
+- **How do burn-after-read links work?** Set a share link's view limit to 1 view. Once opened, the link locks automatically so future visits see a "View limit reached" screen.
+- **How much does MemoDams cost?** Starter is free ($0 / ₦0). Vault Pro is $4 / ₦4,000 per month. Family Vault is $9 / ₦9,000 per month for up to 5 people.
+- **Who builds MemoDams?** MemoDams is built by Ayoola Damisile. Source code: https://github.com/Ayoola-tech2024/MemoDams

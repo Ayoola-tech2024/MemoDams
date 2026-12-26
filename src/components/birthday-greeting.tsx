@@ -72,7 +72,7 @@ function Confetti() {
                     }}
                 />
             ))}
-            <style jsx>{`
+            <style>{`
                 @keyframes fall {
                     0% {
                         transform: translateY(-10vh) rotate(0deg);

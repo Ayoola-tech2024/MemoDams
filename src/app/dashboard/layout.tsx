@@ -26,6 +26,7 @@ import {
   Menu,
   Search,
   Settings,
+  ShieldCheck,
   User,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -42,6 +43,7 @@ import { cn } from '@/lib/utils';
 const navItems = [
   { href: '/dashboard', icon: Home, label: 'Dashboard' },
   { href: '/dashboard/notes', icon: BookText, label: 'Notes' },
+  { href: '/dashboard/security', icon: ShieldCheck, label: 'Security & Vault' },
 ];
 
 function NavLink({ href, icon: Icon, label, onClick }: { href:string; icon: React.ElementType; label: string, onClick?: () => void }) {

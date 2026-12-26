@@ -14,7 +14,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
-import { ArrowLeft, Edit, Trash2, CalendarIcon, Loader2, Copy, Check, Globe } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, CalendarIcon, Loader2, Copy, Check, Globe, Lock } from "lucide-react";
+import { ShareNoteDialog } from "@/components/share-note-dialog";
+import { decryptText, parseEncryptedPayload } from "@/lib/vault-crypto";
 import Link from "next/link";
 import {
   AlertDialog,
@@ -49,6 +51,7 @@ interface Note {
     id: string;
     title: string;
     content: string;
+    isEncrypted?: boolean;
     createdAt?: { seconds: number; nanoseconds: number };
     updatedAt?: { seconds: number; nanoseconds: number };
     sharedId?: string;
@@ -63,6 +66,9 @@ export default function NoteDetailPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
+  const [decryptPass, setDecryptPass] = useState("");
+  const [decryptedBody, setDecryptedBody] = useState<string | null>(null);
+  const [decryptError, setDecryptError] = useState<string | null>(null);
 
 
   const noteRef = useMemoFirebase(() => {
@@ -218,13 +224,56 @@ export default function NoteDetailPage() {
           </div>
         </CardHeader>
         <CardContent>
-           <article className="prose dark:prose-invert lg:prose-lg max-w-none">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {note.content}
-            </ReactMarkdown>
-          </article>
+          {note.isEncrypted && decryptedBody === null ? (
+            <div className="rounded-xl border border-border bg-secondary/40 p-5 max-w-md space-y-3">
+              <div className="flex items-center gap-2 text-sm font-medium text-primary">
+                <Lock className="h-4 w-4" />
+                <span>Encrypted note (AES-256-GCM)</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Enter your passphrase to decrypt this note inside your browser.
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  type="password"
+                  placeholder="Passphrase"
+                  value={decryptPass}
+                  onChange={(e) => setDecryptPass(e.target.value)}
+                />
+                <Button
+                  onClick={async () => {
+                    setDecryptError(null);
+                    try {
+                      const parsed = parseEncryptedPayload(note.content);
+                      if (!parsed) throw new Error("Invalid encrypted note format.");
+                      const plain = await decryptText(parsed, decryptPass);
+                      setDecryptedBody(plain);
+                    } catch (err: unknown) {
+                      setDecryptError(err instanceof Error ? err.message : "Wrong passphrase.");
+                    }
+                  }}
+                >
+                  Unlock
+                </Button>
+              </div>
+              {decryptError && <p className="text-xs text-destructive">{decryptError}</p>}
+            </div>
+          ) : (
+            <article className="prose dark:prose-invert lg:prose-lg max-w-none break-words">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {note.isEncrypted ? (decryptedBody ?? "") : note.content}
+              </ReactMarkdown>
+            </article>
+          )}
         </CardContent>
-        <CardFooter className="border-t pt-6 gap-2">
+        <CardFooter className="border-t pt-6 flex-wrap gap-2">
+            {user && (
+              <ShareNoteDialog
+                userId={user.uid}
+                noteId={note.id}
+                existingSharedId={note.sharedId}
+              />
+            )}
             <Button variant="outline" onClick={copyToClipboard}>
                 {isCopied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />} Copy
             </Button>

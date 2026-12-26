@@ -1,44 +1,73 @@
-
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/components/theme-provider';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
-
 export const metadata: Metadata = {
-  title: 'MemoDams - Secure Cloud Storage for Notes, Photos, and Files',
-  description: 'MemoDams is your all-in-one digital vault. Securely store, organize, and access your notes, photos, videos, and important files from anywhere. Privacy first, cloud-powered.',
-  keywords: ['cloud storage', 'note taking', 'photo storage', 'file management', 'secure notes', 'digital diary', 'firebase'],
+  metadataBase: new URL('https://memo-dams.vercel.app'),
+  title: {
+    default: 'MemoDams: Private encrypted vault and expiring share links',
+    template: '%s | MemoDams',
+  },
+  description:
+    'Store sensitive notes, IDs, receipts, and files inside a PIN-locked encrypted vault. Share only what you choose with passcodes, expiry timers, burn-after-read limits, and QR codes.',
+  keywords: [
+    'encrypted notes app',
+    'private digital vault',
+    'expiring share links',
+    'burn after read notes',
+    'QR code note sharing',
+    'AES-256-GCM notes',
+    'passport and receipt vault',
+    'secure cloud storage Nigeria',
+  ],
   authors: [{ name: 'Ayoola Damisile' }],
   creator: 'Ayoola Damisile',
+  publisher: 'MemoDams',
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-snippet': -1,
+      'max-image-preview': 'large',
+      'max-video-preview': -1,
+    },
+  },
   verification: {
     google: 'uUz-hs6j9TFOcqVFjb4PONuURT4dY68ciLO-yNK6MCw',
   },
+  alternates: {
+    canonical: 'https://memo-dams.vercel.app',
+  },
   openGraph: {
-    title: 'MemoDams - Your Digital Life, Secured',
-    description: 'The all-in-one app to securely manage notes, photos, videos, and files. Your personal cloud-powered digital space.',
+    title: 'MemoDams: Private encrypted vault and expiring share links',
+    description:
+      'Keep private notes, IDs, warranties, and files encrypted in your browser. Share with passcodes, expiry timers, and QR codes.',
     type: 'website',
-    url: 'https://memodams.vercel.app', // Replace with your actual domain
+    url: 'https://memo-dams.vercel.app',
+    siteName: 'MemoDams',
+    locale: 'en_US',
     images: [
       {
-        url: 'https://memodams.vercel.app/og-image.png', // Replace with your actual OG image URL
+        url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'MemoDams Application Banner',
+        type: 'image/png',
+        alt: 'MemoDams: Private encrypted vault and expiring share links',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'MemoDams - Secure Cloud Storage for Your Digital Life',
-    description: 'From fleeting ideas to important documents, MemoDams keeps your digital life organized and secure in the cloud.',
-    images: ['https://memodams.vercel.app/twitter-image.png'], // Replace with your actual Twitter image URL
+    title: 'MemoDams: Private encrypted vault and expiring share links',
+    description:
+      'Encrypted notes, IDs, receipts, and files with expiring, passcode-locked, burn-after-read QR share links.',
+    images: ['/og-image.png'],
   },
 };
-
 
 export default function RootLayout({
   children,
@@ -47,17 +76,23 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`font-sans antialiased ${inter.variable}`}>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="font-sans antialiased bg-background text-foreground">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >
           <FirebaseClientProvider>
-            <div className="px-4 sm:px-6 lg:px-8">
-              {children}
-            </div>
+            {children}
             <Toaster />
           </FirebaseClientProvider>
         </ThemeProvider>

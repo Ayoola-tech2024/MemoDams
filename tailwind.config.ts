@@ -12,7 +12,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ['var(--font-sans)', 'sans-serif'],
-        code: ['monospace'],
+        display: ['var(--font-display)', 'var(--font-sans)', 'sans-serif'],
+        code: ['var(--font-mono)', 'monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',

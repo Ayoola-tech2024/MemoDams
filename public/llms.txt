@@ -1,0 +1,23 @@
+# MemoDams
+
+> Private, PIN-locked encrypted vault for sensitive notes, IDs, receipts, and files, with expiring, passcode-protected, burn-after-read QR share links.
+
+URL: https://memo-dams.vercel.app
+Author: Ayoola Damisile
+
+## Core Features
+- Client-side AES-256-GCM encryption (PBKDF2-SHA256, 210,000 iterations) using Web Crypto API. Plaintext stays in the browser.
+- Vault PIN lock and built-in password generator with entropy meter.
+- Ready-made Markdown templates for Passport/ID records, Receipts & Warranties, Emergency Sheets, and 2FA Recovery Codes.
+- Expiring share links (1 hour, 24 hours, 7 days, 30 days, or permanent) with optional passcode lock, view limits (including burn after read), and downloadable PNG/SVG QR codes.
+- Cloud notes and file storage backed by Firebase Auth, Firestore, and Cloud Storage.
+
+## Pricing
+- Starter: $0 / ₦0 per month (500 MB storage, unlimited notes, AES-256-GCM encrypted notes, 7-day expiring share links, QR codes).
+- Vault Pro: $4 / ₦4,000 per month (25 GB storage, passcode-protected share links, burn-after-read links, custom expiry, encrypted backups).
+- Family Vault: $9 / ₦9,000 per month (100 GB shared storage, up to 5 family seats, shared encrypted folders).
+
+## Links
+- Home: https://memo-dams.vercel.app/
+- Sign up: https://memo-dams.vercel.app/signup
+- Full documentation: https://memo-dams.vercel.app/llms-full.txt
