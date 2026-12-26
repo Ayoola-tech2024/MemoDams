@@ -1,57 +1,79 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import * as admin from 'firebase-admin';
+import { headers } from 'next/headers';
 import { format } from 'date-fns';
 import { CalendarIcon, Clock, Eye, Lock, ShieldAlert, User } from 'lucide-react';
-import { initializeAdmin } from '@/firebase/admin';
+import { getSql } from '@/lib/db';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SharedNoteViewer } from '@/components/shared-note-viewer';
 
-interface SharedNoteDoc {
-  title?: string;
-  content?: string;
-  authorName?: string;
-  isEncrypted?: boolean;
-  hasPasscode?: boolean;
-  passcodeHash?: string | null;
-  maxViews?: number;
-  viewCount?: number;
-  createdAt?: { seconds: number; nanoseconds: number; toMillis?: () => number };
-  expiresAt?: { seconds: number; nanoseconds: number; toMillis?: () => number } | null;
+interface SharedNoteRow {
+  id: string;
+  title: string;
+  content: string;
+  author_name: string | null;
+  is_encrypted: boolean;
+  passcode_hash: string | null;
+  max_views: number;
+  view_count: number;
+  expires_at: string | null;
+  created_at: string;
 }
 
-async function fetchSharedNote(noteId: string): Promise<{ status: 'ok' | 'expired' | 'limit' | 'missing'; data?: SharedNoteDoc }> {
+async function fetchSharedNote(
+  sharedId: string
+): Promise<{ status: 'ok' | 'expired' | 'limit' | 'missing'; data?: SharedNoteRow }> {
   try {
-    const adminApp = initializeAdmin();
-    const db = adminApp.firestore();
-    const ref = db.collection('sharedNotes').doc(noteId);
-    const snap = await ref.get();
+    const sql = getSql();
+    const rows = (await sql`
+      SELECT id, title, content, author_name, is_encrypted, passcode_hash,
+             max_views, view_count, expires_at, created_at
+      FROM public.shared_notes
+      WHERE id = ${sharedId}
+      LIMIT 1
+    `) as SharedNoteRow[];
 
-    if (!snap.exists) return { status: 'missing' };
-    const data = (snap.data() || {}) as SharedNoteDoc;
+    if (rows.length === 0) return { status: 'missing' };
+    const data = rows[0];
 
-    const expMs = data.expiresAt?.toMillis ? data.expiresAt.toMillis() : data.expiresAt?.seconds ? data.expiresAt.seconds * 1000 : null;
-    if (expMs && expMs < Date.now()) {
+    if (data.expires_at && new Date(data.expires_at).getTime() < Date.now()) {
       return { status: 'expired', data };
     }
 
-    const maxViews = Number(data.maxViews || 0);
-    const viewCount = Number(data.viewCount || 0);
+    const maxViews = Number(data.max_views || 0);
+    const viewCount = Number(data.view_count || 0);
     if (maxViews > 0 && viewCount >= maxViews) {
       return { status: 'limit', data };
     }
 
-    // Only increment view count immediately when no passcode gate is set
-    if (!data.passcodeHash) {
-      await ref.update({ viewCount: admin.firestore.FieldValue.increment(1) });
-      data.viewCount = viewCount + 1;
+    if (!data.passcode_hash) {
+      const h = await headers();
+      const ua = (h.get('user-agent') || 'unknown').slice(0, 180);
+
+      const updated = await sql`
+        UPDATE public.shared_notes
+        SET view_count = view_count + 1, updated_at = now()
+        WHERE id = ${sharedId}
+          AND (max_views = 0 OR view_count < max_views)
+        RETURNING view_count
+      `;
+      if (updated.length === 0) {
+        return { status: 'limit', data };
+      }
+      data.view_count = Number(updated[0].view_count);
+      const burned = maxViews > 0 && data.view_count >= maxViews;
+
+      await sql`
+        INSERT INTO public.share_view_logs (shared_id, event_type, user_agent)
+        VALUES (${sharedId}, ${burned ? 'burned' : 'viewed'}, ${ua})
+      `;
     }
 
     return { status: 'ok', data };
   } catch (err) {
-    console.error('Error loading shared note:', err);
+    console.error('Error loading shared note:', err instanceof Error ? err.message : 'unknown');
     return { status: 'missing' };
   }
 }
@@ -69,7 +91,7 @@ export async function generateMetadata({
     openGraph: {
       title: 'Shared note on MemoDams',
       description: 'Open this link to view a securely shared note. Protected links expire automatically.',
-      url: `https://memo-dams.vercel.app/share/note/${noteId}`,
+      url: `https://memodams.damisile.name.ng/share/note/${noteId}`,
       images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'MemoDams' }],
     },
   };
@@ -128,12 +150,10 @@ export default async function SharedNotePage({
   }
 
   const note = result.data;
-  const requiresPasscode = Boolean(note.passcodeHash);
-  const maxViews = Number(note.maxViews || 0);
-  const viewCount = Number(note.viewCount || 0);
+  const requiresPasscode = Boolean(note.passcode_hash);
+  const maxViews = Number(note.max_views || 0);
+  const viewCount = Number(note.view_count || 0);
   const burnedAfterThisView = !requiresPasscode && maxViews > 0 && viewCount >= maxViews;
-  const createdMs = note.createdAt?.seconds ? note.createdAt.seconds * 1000 : Date.now();
-  const expMs = note.expiresAt?.toMillis ? note.expiresAt.toMillis() : note.expiresAt?.seconds ? note.expiresAt.seconds * 1000 : null;
 
   return (
     <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#0B0D10]">
@@ -155,16 +175,16 @@ export default async function SharedNotePage({
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5" />
-                {note.authorName || 'MemoDams User'}
+                {note.author_name || 'MemoDams User'}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CalendarIcon className="h-3.5 w-3.5" />
-                {format(new Date(createdMs), 'PPP')}
+                {format(new Date(note.created_at), 'PPP')}
               </span>
-              {expMs && (
+              {note.expires_at && (
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5" />
-                  Expires {format(new Date(expMs), 'PPp')}
+                  Expires {format(new Date(note.expires_at), 'PPp')}
                 </span>
               )}
               {maxViews > 0 && (
@@ -173,10 +193,10 @@ export default async function SharedNotePage({
                   {Math.max(0, maxViews - viewCount)} view{maxViews - viewCount === 1 ? '' : 's'} left
                 </span>
               )}
-              {(requiresPasscode || note.isEncrypted) && (
+              {(requiresPasscode || note.is_encrypted) && (
                 <span className="inline-flex items-center gap-1.5 text-teal-700 dark:text-teal-400 font-medium">
                   <Lock className="h-3.5 w-3.5" />
-                  {note.isEncrypted ? 'AES-256 encrypted' : 'Passcode locked'}
+                  {note.is_encrypted ? 'AES-256 encrypted' : 'Passcode locked'}
                 </span>
               )}
             </div>
@@ -184,9 +204,9 @@ export default async function SharedNotePage({
           <CardContent className="pt-4">
             <SharedNoteViewer
               sharedId={noteId}
-              initialContent={requiresPasscode ? undefined : (note.content || '')}
+              initialContent={requiresPasscode ? undefined : note.content}
               requiresPasscode={requiresPasscode}
-              isEncrypted={Boolean(note.isEncrypted)}
+              isEncrypted={Boolean(note.is_encrypted)}
               burnedAfterThisView={burnedAfterThisView}
             />
           </CardContent>

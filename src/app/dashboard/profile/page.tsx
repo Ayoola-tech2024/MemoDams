@@ -1,147 +1,111 @@
+'use client';
 
-"use client";
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { format } from 'date-fns';
+import { Cake, Calendar, Settings } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useSessionUser } from '@/lib/auth/use-session';
 
-import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase"
-import { doc } from "firebase/firestore";
-import Link from "next/link";
-import { Settings, Calendar, LogIn, Cake, BadgeCheck, BadgeAlert } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { format } from "date-fns";
-import { Badge } from "@/components/ui/badge";
-
+interface ProfileData {
+  display_name: string | null;
+  email: string;
+  bio: string;
+  birthday: string | null;
+  plan_id: string;
+  created_at?: string;
+}
 
 export default function ProfilePage() {
-  const { user, isUserLoading } = useUser()
-  const firestore = useFirestore();
+  const { user, isLoading: userLoading } = useSessionUser();
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const userProfileRef = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [user, firestore]);
+  useEffect(() => {
+    fetch('/api/profile')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.profile) setProfile(d.profile);
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
-  const { data: userProfile, isLoading: isLoadingProfile } = useDoc(userProfileRef);
+  const isBusy = userLoading || loading;
+  const displayName = profile?.display_name || user?.name || user?.email || 'User';
 
-  const isLoading = isUserLoading || isLoadingProfile;
-  
-  const getInitials = (name: string | null | undefined) => {
-    if (!name) return 'U';
-    const names = name.split(' ').filter(Boolean);
-    if (names.length > 1) {
-      return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
-    }
-    return names[0]?.substring(0, 2).toUpperCase() || 'U';
-  };
+  const initials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((n) => n[0])
+    .join('')
+    .toUpperCase();
 
   return (
-    <>
+    <div className="space-y-6 max-w-3xl">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold md:text-3xl">Profile</h1>
-         <Button asChild variant="outline" size="sm">
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold">Profile</h1>
+        <Button asChild variant="outline" size="sm">
           <Link href="/dashboard/settings">
             <Settings className="mr-2 h-4 w-4" />
-            Edit Profile
+            Edit settings
           </Link>
         </Button>
       </div>
-      <div className="grid gap-6 mt-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Your Information</CardTitle>
-            <CardDescription>
-              This is your public profile information.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <Avatar className="h-20 w-20">
-                 {isLoading ? <Skeleton className="h-20 w-20 rounded-full" /> : (
-                    <>
-                        <AvatarImage src={user?.photoURL || undefined} />
-                        <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
-                    </>
-                 )}
-              </Avatar>
-              <div className="grid gap-1">
-                 {isLoading ? (
-                    <>
-                        <Skeleton className="h-6 w-32" />
-                        <Skeleton className="h-4 w-48" />
-                    </>
-                 ) : (
-                    <>
-                        <h2 className="text-xl font-semibold">{user?.displayName}</h2>
-                        <div className="flex items-center gap-2">
-                           <p className="text-sm text-muted-foreground">{user?.email}</p>
-                        </div>
-                    </>
-                 )}
-              </div>
-            </div>
 
-            <div>
-              <h3 className="text-sm font-medium text-muted-foreground">About</h3>
-              {isLoading ? (
-                <div className="mt-2 space-y-2">
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-4/5" />
-                </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-display text-xl">Your information</CardTitle>
+          <CardDescription>Account details stored in your Neon Postgres workspace.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="flex items-center gap-4">
+            <Avatar className="h-16 w-16">
+              {isBusy ? (
+                <Skeleton className="h-16 w-16 rounded-full" />
               ) : (
-                <p className="mt-2 text-foreground leading-relaxed">
-                  {userProfile?.bio || "You haven't added a bio yet."}
-                </p>
+                <>
+                  <AvatarImage src={user?.image || undefined} />
+                  <AvatarFallback>{initials || 'U'}</AvatarFallback>
+                </>
               )}
+            </Avatar>
+            <div>
+              <h2 className="text-lg font-semibold">{isBusy ? 'Loading...' : displayName}</h2>
+              <p className="text-sm text-muted-foreground">{user?.email}</p>
             </div>
-            
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card>
-           <CardHeader>
-                <CardTitle>Account Details</CardTitle>
-                <CardDescription>
-                    Your account-related information.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4 text-sm">
-                <div className="flex items-center">
-                    <Calendar className="mr-3 h-5 w-5 text-muted-foreground" />
-                    <div className="grid gap-0.5">
-                        <p className="font-medium">Date Created</p>
-                        {isLoading || !user?.metadata.creationTime ? <Skeleton className="h-4 w-48" /> : (
-                           <p className="text-muted-foreground">{format(new Date(user.metadata.creationTime), "PPpp")}</p>
-                        )}
-                    </div>
-                </div>
-                 <div className="flex items-center">
-                    <LogIn className="mr-3 h-5 w-5 text-muted-foreground" />
-                    <div className="grid gap-0.5">
-                        <p className="font-medium">Last Login</p>
-                         {isLoading || !user?.metadata.lastSignInTime ? <Skeleton className="h-4 w-48" /> : (
-                           <p className="text-muted-foreground">{format(new Date(user.metadata.lastSignInTime), "PPpp")}</p>
-                        )}
-                    </div>
-                </div>
-                {userProfile?.birthday && (
-                  <div className="flex items-center">
-                    <Cake className="mr-3 h-5 w-5 text-muted-foreground" />
-                    <div className="grid gap-0.5">
-                        <p className="font-medium">Birthday</p>
-                        <p className="text-muted-foreground">{format(new Date(userProfile.birthday), "PPP")}</p>
-                    </div>
-                  </div>
-                )}
-            </CardContent>
-        </Card>
-      </div>
-    </>
-  )
+          <div>
+            <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Bio</h3>
+            <p className="mt-1 text-sm">{profile?.bio || 'No bio added yet.'}</p>
+          </div>
+
+          <div className="grid gap-3 text-sm pt-2 border-t border-border/70">
+            <div className="flex items-center gap-2.5">
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+              <span>
+                Plan: <strong className="capitalize">{profile?.plan_id || 'free'}</strong>
+              </span>
+            </div>
+            {user?.createdAt && (
+              <div className="flex items-center gap-2.5">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span>Joined {format(new Date(user.createdAt), 'PPP')}</span>
+              </div>
+            )}
+            {profile?.birthday && (
+              <div className="flex items-center gap-2.5">
+                <Cake className="h-4 w-4 text-muted-foreground" />
+                <span>Birthday: {format(new Date(profile.birthday), 'PPP')}</span>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }

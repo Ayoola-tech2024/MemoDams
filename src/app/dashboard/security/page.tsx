@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
 import { Check, Copy, Download, KeyRound, Lock, RefreshCw, ShieldCheck } from 'lucide-react';
-import { useFirestore, useUser } from '@/firebase';
+import { useSessionUser } from '@/lib/auth/use-session';
 import {
   calculatePasswordEntropy,
   decryptText,
@@ -23,11 +22,9 @@ import { useToast } from '@/hooks/use-toast';
 const PIN_KEY = 'memodams_vault_pin_hash';
 
 export default function SecurityPage() {
-  const { user } = useUser();
-  const firestore = useFirestore();
+  const { user } = useSessionUser();
   const { toast } = useToast();
 
-  // Password generator state
   const [length, setLength] = useState(20);
   const [useUpper, setUseUpper] = useState(true);
   const [useLower, setUseLower] = useState(true);
@@ -36,17 +33,14 @@ export default function SecurityPage() {
   const [password, setPassword] = useState('');
   const [copied, setCopied] = useState(false);
 
-  // AES-256-GCM workbench state
   const [plainInput, setPlainInput] = useState('');
   const [cipherInput, setCipherInput] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const [cryptoError, setCryptoError] = useState<string | null>(null);
 
-  // Encrypted backup state
   const [backupPass, setBackupPass] = useState('');
   const [exporting, setExporting] = useState(false);
 
-  // Local PIN lock state
   const [pin, setPin] = useState('');
   const [hasPin, setHasPin] = useState(false);
 
@@ -102,18 +96,20 @@ export default function SecurityPage() {
   }
 
   async function handleExportBackup() {
-    if (!user || !firestore) {
-      toast({ variant: 'destructive', title: 'Sign in required', description: 'Sign in to export your notes.' });
+    if (!user) {
+      toast({ variant: 'destructive', title: 'Sign in required' });
       return;
     }
     if (backupPass.length < 6) {
-      toast({ variant: 'destructive', title: 'Short passphrase', description: 'Use at least 6 characters for your backup.' });
+      toast({ variant: 'destructive', title: 'Short passphrase', description: 'Use at least 6 characters.' });
       return;
     }
     setExporting(true);
     try {
-      const snap = await getDocs(collection(firestore, 'users', user.uid, 'notes'));
-      const notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const res = await fetch('/api/notes?limit=200');
+      if (!res.ok) throw new Error('Could not load notes from vault.');
+      const data = await res.json();
+      const notes = Array.isArray(data.notes) ? data.notes : [];
       const rawJson = JSON.stringify({ exportedAt: new Date().toISOString(), count: notes.length, notes });
       const encrypted = await encryptText(rawJson, backupPass);
       const blob = new Blob([JSON.stringify(encrypted, null, 2)], { type: 'application/json' });
@@ -123,7 +119,7 @@ export default function SecurityPage() {
       a.download = `memodams-backup-${new Date().toISOString().slice(0, 10)}.memodams.json`;
       a.click();
       URL.revokeObjectURL(url);
-      toast({ title: 'Backup exported', description: `${notes.length} notes saved in an encrypted JSON file.` });
+      toast({ title: 'Backup exported', description: `${notes.length} notes saved in an encrypted file.` });
     } catch (err: unknown) {
       toast({
         variant: 'destructive',

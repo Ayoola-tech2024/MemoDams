@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { format } from 'date-fns';
 import QRCode from 'qrcode';
 import { Check, Copy, Download, Flame, Lock, QrCode, Share2, Trash2 } from 'lucide-react';
-import { shareNoteAction, unshareNoteAction, type ExpiryOption } from '@/app/actions/share-note';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,24 +17,37 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 
+export type ExpiryOption = '1h' | '24h' | '7d' | '30d' | 'never';
+
 interface ShareNoteDialogProps {
-  userId: string;
   noteId: string;
-  existingSharedId?: string;
+  existingSharedId?: string | null;
+  onChanged?: () => void;
 }
 
-export function ShareNoteDialog({ userId, noteId, existingSharedId }: ShareNoteDialogProps) {
+export function ShareNoteDialog({ noteId, existingSharedId, onChanged }: ShareNoteDialogProps) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [expiresIn, setExpiresIn] = useState<ExpiryOption>('7d');
   const [maxViews, setMaxViews] = useState<number>(0);
   const [passcode, setPasscode] = useState('');
   const [shareUrl, setShareUrl] = useState<string>(
-    existingSharedId ? `${typeof window !== 'undefined' ? window.location.origin : 'https://memo-dams.vercel.app'}/share/note/${existingSharedId}` : ''
+    existingSharedId && typeof window !== 'undefined'
+      ? `${window.location.origin}/share/note/${existingSharedId}`
+      : ''
   );
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (existingSharedId && typeof window !== 'undefined') {
+      setShareUrl(`${window.location.origin}/share/note/${existingSharedId}`);
+    } else if (!existingSharedId) {
+      setShareUrl('');
+    }
+  }, [existingSharedId]);
 
   useEffect(() => {
     if (!shareUrl) {
@@ -49,16 +62,24 @@ export function ShareNoteDialog({ userId, noteId, existingSharedId }: ShareNoteD
   async function handleCreate() {
     setBusy(true);
     try {
-      const res = await shareNoteAction(userId, noteId, {
-        expiresIn,
-        maxViews,
-        passcode: passcode.trim() || undefined,
+      const res = await fetch('/api/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          noteId,
+          expiresIn,
+          maxViews,
+          passcode: passcode.trim() || undefined,
+        }),
       });
-      if (res.success && res.url) {
-        setShareUrl(res.url);
-        toast({ title: 'Share link updated', description: 'Copy the link or download the QR code.' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) {
+        setShareUrl(data.url);
+        setExpiresAt(data.expiresAt || null);
+        toast({ title: 'Share link ready', description: 'Copy the link or download the QR code.' });
+        onChanged?.();
       } else {
-        toast({ variant: 'destructive', title: 'Could not share', description: res.message });
+        toast({ variant: 'destructive', title: 'Could not share', description: data.error || 'Please try again.' });
       }
     } finally {
       setBusy(false);
@@ -68,14 +89,16 @@ export function ShareNoteDialog({ userId, noteId, existingSharedId }: ShareNoteD
   async function handleRevoke() {
     setBusy(true);
     try {
-      const res = await unshareNoteAction(userId, noteId);
-      if (res.success) {
+      const res = await fetch(`/api/share?noteId=${encodeURIComponent(noteId)}`, { method: 'DELETE' });
+      if (res.ok) {
         setShareUrl('');
         setQrDataUrl('');
         setPasscode('');
+        setExpiresAt(null);
         toast({ title: 'Link revoked', description: 'This note is private again.' });
+        onChanged?.();
       } else {
-        toast({ variant: 'destructive', title: 'Revoke failed', description: res.message });
+        toast({ variant: 'destructive', title: 'Revoke failed' });
       }
     } finally {
       setBusy(false);
@@ -193,9 +216,18 @@ export function ShareNoteDialog({ userId, noteId, existingSharedId }: ShareNoteD
                   {copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
                 </Button>
               </div>
+              {expiresAt && (
+                <p className="text-xs text-muted-foreground">
+                  Expires {format(new Date(expiresAt), 'PPp')}
+                </p>
+              )}
               {qrDataUrl && (
                 <div className="flex items-center gap-4">
-                  <img src={qrDataUrl} alt="Share QR code" className="h-24 w-24 rounded-lg bg-white p-1 border border-border" />
+                  <img
+                    src={qrDataUrl}
+                    alt="Share QR code"
+                    className="h-24 w-24 rounded-lg bg-white p-1 border border-border"
+                  />
                   <div className="space-y-2">
                     <a
                       href={qrDataUrl}

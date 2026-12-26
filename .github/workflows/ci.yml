@@ -17,7 +17,10 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm install --no-audit --no-fund
+      - run: npm install --no-audit --no-fund --legacy-peer-deps
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+        env:
+          NEON_AUTH_COOKIE_SECRET: ci-build-placeholder-secret-min-32-chars-ok
+          NEON_AUTH_BASE_URL: https://example.neonauth.aws.neon.tech/neondb/auth

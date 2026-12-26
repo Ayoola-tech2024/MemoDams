@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/components/theme-provider';
-import { FirebaseClientProvider } from '@/firebase/client-provider';
+import { AuthSessionProvider } from '@/lib/auth/use-session';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://memo-dams.vercel.app'),
+  metadataBase: new URL('https://memodams.damisile.name.ng'),
   title: {
     default: 'MemoDams: Private encrypted vault and expiring share links',
     template: '%s | MemoDams',
@@ -91,10 +91,10 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <FirebaseClientProvider>
+          <AuthSessionProvider>
             {children}
             <Toaster />
-          </FirebaseClientProvider>
+          </AuthSessionProvider>
         </ThemeProvider>
       </body>
     </html>

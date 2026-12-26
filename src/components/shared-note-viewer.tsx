@@ -4,7 +4,6 @@ import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Flame, KeyRound, Lock, ShieldCheck } from 'lucide-react';
-import { unlockSharedNoteAction } from '@/app/actions/share-note';
 import { decryptText, parseEncryptedPayload } from '@/lib/vault-crypto';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,12 +36,17 @@ export function SharedNoteViewer({
     setError(null);
     setLoading(true);
     try {
-      const res = await unlockSharedNoteAction(sharedId, passcode);
-      if (!res.success || typeof res.content !== 'string') {
-        setError(res.message || 'Could not unlock this link.');
+      const res = await fetch(`/api/share/${encodeURIComponent(sharedId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || typeof data.content !== 'string') {
+        setError(data.error || 'Could not unlock this link.');
       } else {
-        setContent(res.content);
-        if (res.burned) setBurned(true);
+        setContent(data.content);
+        if (data.burned) setBurned(true);
       }
     } catch {
       setError('Something went wrong while unlocking.');
@@ -73,7 +77,10 @@ export function SharedNoteViewer({
 
   if (content === null) {
     return (
-      <form onSubmit={handleUnlockPasscode} className="rounded-xl border border-border bg-muted/40 p-6 sm:p-8 max-w-md mx-auto text-center space-y-4">
+      <form
+        onSubmit={handleUnlockPasscode}
+        className="rounded-xl border border-border bg-muted/40 p-6 sm:p-8 max-w-md mx-auto text-center space-y-4"
+      >
         <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
           <Lock className="h-5 w-5" />
         </div>
@@ -101,7 +108,10 @@ export function SharedNoteViewer({
 
   if (isEncrypted && decrypted === null) {
     return (
-      <form onSubmit={handleDecrypt} className="rounded-xl border border-border bg-muted/40 p-6 sm:p-8 max-w-md mx-auto text-center space-y-4">
+      <form
+        onSubmit={handleDecrypt}
+        className="rounded-xl border border-border bg-muted/40 p-6 sm:p-8 max-w-md mx-auto text-center space-y-4"
+      >
         <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
           <KeyRound className="h-5 w-5" />
         </div>

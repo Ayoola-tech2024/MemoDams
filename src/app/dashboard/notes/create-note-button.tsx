@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { Lock, PlusCircle } from 'lucide-react';
+import { Calendar, Lock, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -19,22 +18,26 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { useFirestore, useUser, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { NOTE_TEMPLATES } from '@/lib/note-templates';
 import { encryptText, serializeEncryptedPayload } from '@/lib/vault-crypto';
 
 const noteSchema = z.object({
-  title: z.string().min(1, { message: 'Title is required.' }),
+  title: z.string().trim().min(1, { message: 'Title is required.' }),
   content: z.string().min(1, { message: 'Content is required.' }),
 });
 
-export function CreateNoteButton() {
+interface CreateNoteButtonProps {
+  onCreated?: () => void;
+}
+
+export function CreateNoteButton({ onCreated }: CreateNoteButtonProps) {
   const [open, setOpen] = useState(false);
   const [encryptNote, setEncryptNote] = useState(false);
   const [passphrase, setPassphrase] = useState('');
-  const { user } = useUser();
-  const firestore = useFirestore();
+  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null);
+  const [tagsInput, setTagsInput] = useState('');
+  const [reminderDate, setReminderDate] = useState('');
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof noteSchema>>({
@@ -45,17 +48,13 @@ export function CreateNoteButton() {
   function applyTemplate(templateId: string) {
     const tpl = NOTE_TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;
+    setSelectedTemplate(templateId);
     form.setValue('title', tpl.title);
     form.setValue('content', tpl.content);
     setEncryptNote(tpl.recommendedEncrypted);
   }
 
   async function onSubmit(values: z.infer<typeof noteSchema>) {
-    if (!user || !firestore) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Sign in to create a note.' });
-      return;
-    }
-
     if (encryptNote && passphrase.length < 4) {
       toast({
         variant: 'destructive',
@@ -71,55 +70,65 @@ export function CreateNoteButton() {
       finalContent = serializeEncryptedPayload(payload);
     }
 
-    const notesCollectionRef = collection(firestore, 'users', user.uid, 'notes');
-    const newNote = {
-      title: values.title,
-      content: finalContent,
-      isEncrypted: encryptNote,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      userId: user.uid,
-      authorName: user.displayName || 'MemoDams User',
-      tagIds: [],
-    };
+    const tags = tagsInput
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 12);
 
-    addDoc(notesCollectionRef, newNote)
-      .then(() => {
-        toast({
-          title: encryptNote ? 'Encrypted note saved' : 'Note created',
-          description: encryptNote
-            ? 'Encrypted locally with AES-256-GCM before saving.'
-            : 'Your new note has been saved.',
-        });
-        form.reset();
-        setEncryptNote(false);
-        setPassphrase('');
-        setOpen(false);
-      })
-      .catch((error) => {
-        console.error('Error creating note:', error);
-        const permissionError = new FirestorePermissionError({
-          path: notesCollectionRef.path,
-          operation: 'create',
-          requestResourceData: newNote,
-        });
-        errorEmitter.emit('permission-error', permissionError);
+    const res = await fetch('/api/notes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: values.title,
+        content: finalContent,
+        tags,
+        template: selectedTemplate,
+        isEncrypted: encryptNote,
+        expiresReminderAt: reminderDate || null,
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      toast({
+        variant: 'destructive',
+        title: 'Could not save note',
+        description: err.error || 'Please try again.',
       });
+      return;
+    }
+
+    toast({
+      title: encryptNote ? 'Encrypted note saved' : 'Note created',
+      description: encryptNote
+        ? 'Encrypted locally with AES-256-GCM before saving.'
+        : 'Your note is saved in your vault.',
+    });
+
+    form.reset();
+    setEncryptNote(false);
+    setPassphrase('');
+    setSelectedTemplate(null);
+    setTagsInput('');
+    setReminderDate('');
+    setOpen(false);
+    onCreated?.();
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="h-8 gap-1">
+        <Button size="sm" className="h-9 gap-1.5">
           <PlusCircle className="h-4 w-4" />
-          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Create Note</span>
+          <span>New note</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">Create note</DialogTitle>
           <DialogDescription>
-            Pick a template or start blank. Turn on encryption to lock the body inside your browser before saving.
+            Pick a template or start blank. Turn on encryption to lock the body in your browser before saving.
           </DialogDescription>
         </DialogHeader>
 
@@ -160,7 +169,7 @@ export function CreateNoteButton() {
                   <FormControl>
                     <Textarea
                       placeholder="Write your note here..."
-                      className="resize-none h-44 font-code text-sm"
+                      className="resize-none h-40 font-code text-sm"
                       {...field}
                     />
                   </FormControl>
@@ -168,6 +177,28 @@ export function CreateNoteButton() {
                 </FormItem>
               )}
             />
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Tags (comma separated)</label>
+                <Input
+                  placeholder="passport, id, travel"
+                  value={tagsInput}
+                  onChange={(e) => setTagsInput(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5" />
+                  Expiry reminder (optional)
+                </label>
+                <Input
+                  type="date"
+                  value={reminderDate}
+                  onChange={(e) => setReminderDate(e.target.value)}
+                />
+              </div>
+            </div>
 
             <div className="rounded-lg border border-border bg-secondary/40 p-3 space-y-2.5">
               <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
@@ -178,7 +209,7 @@ export function CreateNoteButton() {
                   className="accent-teal-600"
                 />
                 <Lock className="h-3.5 w-3.5 text-primary" />
-                <span>Encrypt this note locally (AES-256-GCM)</span>
+                <span>Encrypt locally with AES-256-GCM</span>
               </label>
               {encryptNote && (
                 <Input
