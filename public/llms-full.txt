@@ -1,6 +1,6 @@
 # MemoDams Full Reference
 
-MemoDams (https://memo-dams.vercel.app) is a private digital vault and encrypted notes application built for people who need a simple place to store sensitive personal records and share them safely without giving up privacy.
+MemoDams (https://memodams.damisile.name.ng) is a private digital vault and encrypted notes application built for people who need a simple place to store sensitive personal records and share them safely without giving up privacy.
 
 ## What Makes MemoDams Different
 Most cloud drives and note apps store files permanently with broad "anyone with the link" URLs that stay open forever. MemoDams focuses on two jobs:

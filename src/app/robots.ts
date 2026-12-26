@@ -14,7 +14,7 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: 'ClaudeBot', allow, disallow },
       { userAgent: 'Applebot-Extended', allow, disallow },
     ],
-    host: 'https://memo-dams.vercel.app',
-    sitemap: 'https://memo-dams.vercel.app/sitemap.xml',
+    host: 'https://memodams.damisile.name.ng',
+    sitemap: 'https://memodams.damisile.name.ng/sitemap.xml',
   };
 }

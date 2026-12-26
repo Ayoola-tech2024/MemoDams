@@ -35,7 +35,7 @@ const softwareJsonLd = {
   name: 'MemoDams',
   applicationCategory: 'ProductivityApplication',
   operatingSystem: 'Web',
-  url: 'https://memo-dams.vercel.app',
+  url: 'https://memodams.damisile.name.ng',
   description:
     'Private encrypted vault for sensitive notes, IDs, receipts, and files with expiring, passcode-protected, burn-after-read QR share links.',
   offers: [

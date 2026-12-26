@@ -40,14 +40,14 @@ export const metadata: Metadata = {
     google: 'uUz-hs6j9TFOcqVFjb4PONuURT4dY68ciLO-yNK6MCw',
   },
   alternates: {
-    canonical: 'https://memo-dams.vercel.app',
+    canonical: 'https://memodams.damisile.name.ng',
   },
   openGraph: {
     title: 'MemoDams: Private encrypted vault and expiring share links',
     description:
       'Keep private notes, IDs, warranties, and files encrypted in your browser. Share with passcodes, expiry timers, and QR codes.',
     type: 'website',
-    url: 'https://memo-dams.vercel.app',
+    url: 'https://memodams.damisile.name.ng',
     siteName: 'MemoDams',
     locale: 'en_US',
     images: [
