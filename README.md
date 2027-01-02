@@ -1,5 +1,7 @@
 # MemoDams — Personal Cloud Vault & Diary
 
+[![Views](https://hits.sh/github.com/Ayoola-tech2024/MemoDams.svg?style=flat-square&label=Views&color=0e75b6)](https://hits.sh/github.com/Ayoola-tech2024/MemoDams/)
+
 MemoDams is a personal digital vault and diary web application built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **shadcn/ui**, **Genkit AI**, and **Firebase**.
 
 Developed by **Ayoola Damisile A**.
